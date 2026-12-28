@@ -1,0 +1,72 @@
+services:
+  # ── Python FastAPI gateway ─────────────────────────────────────────────────
+  api:
+    build: ./backend
+    ports:
+      - "5000:5000"
+    environment:
+      PORT: 5000
+      DATABASE_URL: sqlite+aiosqlite:////app/data/dev.db
+      ANALYSIS_SERVICE_URL: http://analysis:8000
+      ANALYSIS_SERVICE_TOKEN: ${ANALYSIS_SERVICE_TOKEN:-dev-local-analysis-token-change-me-32ch}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GOOGLE_API_KEY: ${GOOGLE_API_KEY:-}
+      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-http://localhost:3000}
+    volumes:
+      - db_data:/app/data
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:5000/health', timeout=3).read()"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+    depends_on:
+      - analysis
+
+  # ── Durable analysis worker (required to drain queued sessions) ────────────
+  worker:
+    build: ./backend
+    command: ["python", "worker.py"]
+    environment:
+      DATABASE_URL: sqlite+aiosqlite:////app/data/dev.db
+      ANALYSIS_SERVICE_URL: http://analysis:8000
+      ANALYSIS_SERVICE_TOKEN: ${ANALYSIS_SERVICE_TOKEN:-dev-local-analysis-token-change-me-32ch}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GOOGLE_API_KEY: ${GOOGLE_API_KEY:-}
+    volumes:
+      - db_data:/app/data
+    depends_on:
+      - api
+      - analysis
+
+  # ── Analysis microservice (ML / LangGraph) ─────────────────────────────────
+  analysis:
+    build: ./services/analysis-service
+    ports:
+      - "8000:8000"
+    environment:
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GOOGLE_API_KEY: ${GOOGLE_API_KEY:-}
+      GEMINI_INSIGHT_MODEL: ${GEMINI_INSIGHT_MODEL:-gemini-2.5-flash}
+      ANALYSIS_SERVICE_TOKEN: ${ANALYSIS_SERVICE_TOKEN:-dev-local-analysis-token-change-me-32ch}
+      MAX_INSIGHT_RETRIES: ${MAX_INSIGHT_RETRIES:-1}
+      ENABLE_VOICE_TRANSFORMER: ${ENABLE_VOICE_TRANSFORMER:-false}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3).read()"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+
+  # ── Next.js frontend ───────────────────────────────────────────────────────
+  frontend:
+    build: ./frontend
+    ports:
+      - "3000:3000"
+    environment:
+      NEXT_PUBLIC_API_BASE: ${NEXT_PUBLIC_API_BASE:-http://localhost:5000}
+    depends_on:
+      - api
+
+volumes:
+  db_data:
