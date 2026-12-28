@@ -23,6 +23,35 @@ const SCENARIO_LABELS: Record<string, string> = {
   MEETING: "Meeting"
 };
 
+const SPEECH_HIGHLIGHT_RE = /(\b(?:um+|uh+|like|you know|basically|actually|sort of|kind of|i guess|maybe|thing|stuff|whatever|probably)\b)/gi;
+const SPEECH_HIGHLIGHT_EXACT_RE = /^(?:um+|uh+|like|you know|basically|actually|sort of|kind of|i guess|maybe|thing|stuff|whatever|probably)$/i;
+
+function HighlightedTranscript({ text }: { text: string }) {
+  const parts = (text || "").split(SPEECH_HIGHLIGHT_RE);
+  return (
+    <>
+      {parts.map((part, idx) =>
+        SPEECH_HIGHLIGHT_EXACT_RE.test(part) ? (
+          <mark
+            key={idx}
+            style={{
+              background: "rgba(217, 119, 6, 0.22)",
+              color: "var(--ink)",
+              padding: "0.05rem 0.3rem",
+              borderRadius: "4px",
+              fontWeight: 600,
+            }}
+          >
+            {part}
+          </mark>
+        ) : (
+          <span key={idx}>{part}</span>
+        )
+      )}
+    </>
+  );
+}
+
 const DONE_STATUSES = new Set(["READY", "FAILED"]);
 
 // ─── LangGraph Pipeline Visualizer ────────────────────────────────────────────
@@ -37,6 +66,7 @@ const PIPELINE_STAGES = [
   ["aggregator", "Score", "Combining the measured dimensions."],
   ["insights", "Coaching", "Generating personalized feedback."],
   ["insight_critic", "Quality Check", "Verifying feedback grounding and honesty."],
+  ["rewrite", "Answer Rewrite", "Polishing weakest answers with zero invented metrics."],
   ["jobs", "Job Match", "Matching the session context to relevant roles."],
   ["template_store", "Finalize", "Saving the completed analysis."],
 ] as const;
@@ -308,6 +338,100 @@ export default function InsightsPage() {
               ))}
             </div>
           </div>
+
+          {/* Turn-by-Turn STAR Scorecard */}
+          {Array.isArray(analysis.insights?.turn_scores) && analysis.insights.turn_scores.length > 0 && (
+            <div className="card">
+              <h3 style={{ marginBottom: "0.875rem" }}>Turn-by-Turn Scorecard</h3>
+              <div style={{ display: "flex", flexDirection: "column", gap: "0.75rem" }}>
+                {analysis.insights.turn_scores.map((turn: any, idx: number) => {
+                  const star = turn.star_coverage || {};
+                  const starItems = [
+                    ["S", Boolean(star.situation), "Situation"],
+                    ["T", Boolean(star.task), "Task"],
+                    ["A", Boolean(star.action), "Action"],
+                    ["R", Boolean(star.result), "Result"],
+                  ] as const;
+                  return (
+                    <div
+                      key={idx}
+                      style={{
+                        padding: "0.875rem 1rem",
+                        borderRadius: "var(--radius-md)",
+                        border: "1px solid var(--border)",
+                        background: "rgba(255,255,255,0.65)",
+                      }}
+                    >
+                      <div style={{ display: "flex", flexWrap: "wrap", gap: "0.5rem", justifyContent: "space-between", alignItems: "center", marginBottom: "0.4rem" }}>
+                        <strong style={{ fontSize: "0.875rem" }}>Turn {turn.turn_index ?? idx + 1}</strong>
+                        <div style={{ display: "flex", gap: "0.35rem", alignItems: "center", flexWrap: "wrap" }}>
+                          {starItems.map(([letter, hit, title]) => (
+                            <span
+                              key={letter}
+                              title={`${title}: ${hit ? "covered" : "missing"}`}
+                              style={{
+                                fontSize: "0.7rem",
+                                fontWeight: 700,
+                                padding: "0.15rem 0.45rem",
+                                borderRadius: "999px",
+                                background: hit ? "rgba(16, 185, 129, 0.16)" : "rgba(148, 163, 184, 0.18)",
+                                color: hit ? "var(--emerald)" : "var(--text-3)",
+                              }}
+                            >
+                              {letter}
+                            </span>
+                          ))}
+                          <span style={{ fontSize: "0.75rem", color: "var(--text-3)", marginLeft: "0.25rem" }}>
+                            {Math.round(Number(turn.score || 0) * 100)}% · {turn.fillers ?? 0} filler{turn.fillers === 1 ? "" : "s"}
+                          </span>
+                        </div>
+                      </div>
+                      {turn.question && (
+                        <div style={{ fontSize: "0.78rem", color: "var(--text-3)", marginBottom: "0.3rem" }}>
+                          Q: {turn.question}
+                        </div>
+                      )}
+                      <div style={{ fontSize: "0.85rem", color: "var(--ink)", lineHeight: 1.5 }}>
+                        <HighlightedTranscript text={turn.answer || ""} />
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {/* Before vs. After Answer Rewrites */}
+          {Array.isArray(analysis.insights?.rewrites) && analysis.insights.rewrites.length > 0 && (
+            <div className="card" style={{ borderLeft: "4px solid var(--accent)" }}>
+              <h3 style={{ marginBottom: "0.875rem" }}>Before vs. After Answer Rewrites</h3>
+              <div style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
+                {analysis.insights.rewrites.map((rw: any, idx: number) => (
+                  <div key={idx} style={{ display: "flex", flexDirection: "column", gap: "0.5rem" }}>
+                    <div style={{ display: "flex", flexWrap: "wrap", gap: "0.5rem", justifyContent: "space-between", fontSize: "0.8rem", color: "var(--text-3)" }}>
+                      <span><strong>Turn {rw.turn_index}</strong> · Original {Math.round(Number(rw.original_score || 0) * 100)}%</span>
+                      <span>
+                        {rw.fillers_removed > 0 ? `${rw.fillers_removed} filler(s) cut · ` : ""}
+                        {rw.hedges_removed > 0 ? `${rw.hedges_removed} hedge(s) cut · ` : ""}
+                        {(rw.star_missing || []).length > 0 ? `Missing: ${rw.star_missing.join(", ")} · ` : ""}
+                        {rw.generated_by === "gemini" ? "AI rewrite (fact-guarded)" : "Clean-up rewrite"}
+                      </span>
+                    </div>
+                    <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 260px), 1fr))", gap: "0.75rem" }}>
+                      <div style={{ padding: "0.75rem 0.9rem", borderRadius: "var(--radius-md)", border: "1px solid var(--border)", background: "rgba(255,255,255,0.55)", fontSize: "0.84rem", lineHeight: 1.5 }}>
+                        <div style={{ fontSize: "0.7rem", fontWeight: 700, textTransform: "uppercase", color: "var(--amber)", marginBottom: "0.25rem" }}>Original</div>
+                        <HighlightedTranscript text={rw.original || ""} />
+                      </div>
+                      <div style={{ padding: "0.75rem 0.9rem", borderRadius: "var(--radius-md)", border: "1px solid rgba(16, 185, 129, 0.35)", background: "rgba(16, 185, 129, 0.06)", fontSize: "0.84rem", lineHeight: 1.5 }}>
+                        <div style={{ fontSize: "0.7rem", fontWeight: 700, textTransform: "uppercase", color: "var(--emerald)", marginBottom: "0.25rem" }}>Sharper Rewrite</div>
+                        {rw.improved}
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
 
           {/* Transcript Highlights */}
           {(analysis.highlights || []).length > 0 && (
