@@ -144,7 +144,8 @@ class PersistenceTests(unittest.IsolatedAsyncioTestCase):
                     pass
             return Live()
         self_factory, self_test = self.factory, self
-        with patch("api.websocket.AsyncSessionLocal", self.factory), \
+        with patch.dict("os.environ", {"SUPABASE_SECRET_KEY": "fixture"}), \
+             patch("api.websocket.AsyncSessionLocal", self.factory), \
              patch("api.websocket.verify_access_token", AsyncMock(return_value=TEST_USER)), \
              patch("api.websocket.create_gemini_live_session", side_effect=create), \
              patch("api.websocket.AudioStorage.check_private", AsyncMock()), \
@@ -177,7 +178,8 @@ class PersistenceTests(unittest.IsolatedAsyncioTestCase):
                 async def send_audio(self, *args): pass
                 async def close(self): pass
             return Live()
-        with patch("api.websocket.AsyncSessionLocal", self.factory), \
+        with patch.dict("os.environ", {"SUPABASE_SECRET_KEY": "fixture"}), \
+             patch("api.websocket.AsyncSessionLocal", self.factory), \
              patch("api.websocket.verify_access_token", AsyncMock(return_value=TEST_USER)), \
              patch("api.websocket.create_gemini_live_session", side_effect=create), \
              patch("api.websocket.AudioStorage.check_private", AsyncMock()), \
