@@ -38,6 +38,7 @@ class AnalysisState(TypedDict, total=False):
     insight_critic: Dict[str, Any]     # passed, score, weakest_dimension, issues
     insight_attempts: int
     critic_feedback: Optional[str]
+    rewrites: List[Dict[str, Any]]     # grounded Before/After rewrites for weakest turns
     jobs: List[Dict[str, Any]]
 
     # ── Metadata ───────────────────────────────────────────────────────────────

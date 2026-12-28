@@ -133,6 +133,7 @@ async def analyze(req: AnalyzeRequest) -> Dict[str, Any]:
         "insights":   state.get("insights", {}),
         "insight_critic": state.get("insight_critic", {}),
         "insight_attempts": state.get("insight_attempts", 0),
+        "rewrites":   state.get("rewrites", []),
         "jobs":       state.get("jobs", []),
         "errors":     state.get("errors", []),
         "scoring_version": state.get("scoring_version", "2"),

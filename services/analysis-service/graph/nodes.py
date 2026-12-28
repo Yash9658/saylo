@@ -16,6 +16,7 @@ from modules.alignment import analyze_alignment
 from modules.confidence import compute_confidence, list_degraded_modules
 from modules.emotion import analyze_emotion
 from modules.insights import critique_insights, generate_insights
+from modules.rewrite import detect_star_coverage, find_speech_issues, rewrite_weak_answers
 from modules.job_match import generate_job_recommendations
 from modules.template_store import maybe_add_template
 from modules.transcript import answer_pairs, measured_duration
@@ -44,6 +45,24 @@ def nlp_node(state: AnalysisState) -> Dict[str, Any]:
         pairs = answer_pairs(state.get("transcript", [])) or [(None, state["user_text"])]
         answers = [analyze_language(text, state.get("context", {}), state["scenario"], question=question)
                    for question, text in pairs]
+        turn_scores = []
+        for idx, ((question, text), scored) in enumerate(zip(pairs, answers), start=1):
+            speech_issues = find_speech_issues(text)
+            star_cov = detect_star_coverage(text)
+            turn_scores.append({
+                "turn_index": idx,
+                "question": question or "",
+                "answer": text,
+                "score": round(float(scored.get("score", 0.70)), 3),
+                "clarity": round(float(scored.get("clarity", 0.70)), 3),
+                "structure": round(float(scored.get("structure", 0.70)), 3),
+                "relevance": round(float(scored.get("relevance", 0.70)), 3),
+                "fillers": speech_issues["fillers"],
+                "filler_words": speech_issues["filler_words"],
+                "hedges": speech_issues["hedges"],
+                "hedge_words": speech_issues["hedge_words"],
+                "star_coverage": star_cov,
+            })
         result = {key: round(sum(a.get(key, .70) for a in answers) / len(answers), 3)
                   for key in ("score", "clarity", "structure", "relevance")}
         for key in ("strengths", "weaknesses", "suggestions"):
@@ -51,6 +70,7 @@ def nlp_node(state: AnalysisState) -> Dict[str, Any]:
         result["scoring_method"] = "+".join(dict.fromkeys(a.get("scoring_method", "unknown") for a in answers))
         result["aggregation"] = "equal_weight_per_user_answer"
         result["answer_count"] = len(answers)
+        result["turn_scores"] = turn_scores
         logger.info("[node:nlp] method=%s structure=%.3f relevance=%.3f clarity=%.3f",
                     result.get("scoring_method"), result.get("structure"), result.get("relevance"), result.get("clarity"))
         return {"nlp": result}
@@ -235,6 +255,20 @@ def insight_critic_node(state: AnalysisState) -> Dict[str, Any]:
         len(critic["issues"]),
     )
     return {"insight_critic": critic, "critic_feedback": feedback}
+
+
+# ── Answer rewrite node ────────────────────────────────────────────────────────
+
+def rewrite_node(state: AnalysisState) -> Dict[str, Any]:
+    """Generate grounded Before/After rewrites for the weakest answered turns."""
+    turn_scores = (state.get("nlp") or {}).get("turn_scores") or []
+    try:
+        rewrites = rewrite_weak_answers(state.get("scenario", "INTERVIEW"), turn_scores, max_rewrites=2)
+        logger.info("[node:rewrite] generated %d grounded rewrite(s)", len(rewrites))
+        return {"rewrites": rewrites}
+    except Exception as exc:
+        logger.exception("[node:rewrite] failed: %s", exc)
+        return {"rewrites": [], "errors": [f"rewrite: {exc}"]}
 
 
 # ── Job match node ─────────────────────────────────────────────────────────────

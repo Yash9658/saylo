@@ -121,6 +121,11 @@ async def complete_job(db, job_id, token, data):
         insights["attempts"] = data.get("insight_attempts")
     if data.get("degraded_modules") is not None:
         insights["degraded_modules"] = data.get("degraded_modules")
+    if data.get("rewrites") is not None:
+        insights["rewrites"] = data.get("rewrites")
+    nlp_data = data.get("nlp") or {}
+    if isinstance(nlp_data, dict) and nlp_data.get("turn_scores") is not None:
+        insights["turn_scores"] = nlp_data.get("turn_scores")
     fields = {"speechMetrics": data.get("speech"), "nlpMetrics": data.get("nlp"),
               "alignment": data.get("alignment"), "confidence": data.get("confidence"),
               **{key: insights.get(key) for key in ("highlights", "strengths", "weaknesses", "suggestions")},

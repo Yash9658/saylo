@@ -39,6 +39,7 @@ from graph.nodes import (
     aggregator_node,
     insights_node,
     insight_critic_node,
+    rewrite_node,
     jobs_node,
     template_store_node,
 )
@@ -82,7 +83,7 @@ def _route_after_critic(state: AnalysisState) -> str:
     max_retries = max(0, int(os.getenv("MAX_INSIGHT_RETRIES", str(MAX_INSIGHT_RETRIES))))
     if not critic.get("passed", True) and attempts <= max_retries:
         return "insights"
-    return "jobs"
+    return "rewrite"
 
 
 # ── Build graph ────────────────────────────────────────────────────────────────
@@ -94,7 +95,7 @@ def _build_graph():
     nodes = {"speech": speech_node, "nlp": nlp_node, "alignment": alignment_node,
              "voice": voice_node, "emotion": emotion_node, "vision": vision_node,
              "aggregator": aggregator_node, "insights": insights_node,
-             "insight_critic": insight_critic_node,
+             "insight_critic": insight_critic_node, "rewrite": rewrite_node,
              "jobs": jobs_node, "template_store": template_store_node}
     for name, node in nodes.items():
         builder.add_node(name, _instrument(name, node))
@@ -107,14 +108,15 @@ def _build_graph():
     for node in ("speech", "nlp", "alignment", "voice", "emotion", "vision"):
         builder.add_edge(node, "aggregator")
 
-    # Bounded agentic tail: aggregator → insights → insight_critic ↺ → jobs → template_store → END
+    # Bounded agentic tail: aggregator → insights → insight_critic ↺ → rewrite → jobs → template_store → END
     builder.add_edge("aggregator", "insights")
     builder.add_edge("insights", "insight_critic")
     builder.add_conditional_edges(
         "insight_critic",
         _route_after_critic,
-        {"insights": "insights", "jobs": "jobs"},
+        {"insights": "insights", "rewrite": "rewrite"},
     )
+    builder.add_edge("rewrite", "jobs")
     builder.add_edge("jobs", "template_store")
     builder.add_edge("template_store", END)
 
@@ -171,6 +173,7 @@ def run_analysis(
         "insight_critic": {},
         "insight_attempts": 0,
         "critic_feedback": None,
+        "rewrites": [],
         "jobs": [],
     }
 
