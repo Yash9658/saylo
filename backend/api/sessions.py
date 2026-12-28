@@ -277,6 +277,8 @@ async def get_session(session_id: str, db: AsyncSession = Depends(get_db), user:
         raise HTTPException(status_code=404, detail="not_found")
     detail = _session_to_dict(session, include_segments=True, include_analysis=True)
     detail["failureCode"] = session.failureCode
+    if isinstance(session.contextJson, dict) and session.contextJson.get("gapAnalysis"):
+        detail["gapAnalysis"] = session.contextJson["gapAnalysis"]
     job = await db.scalar(select(AnalysisJob).where(AnalysisJob.sessionId == session_id, AnalysisJob.userId == user.id))
     if job:
         detail["analysisJob"] = {"status": job.status, "attempts": job.attempts, "errorCode": job.errorCode,

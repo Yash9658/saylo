@@ -9,6 +9,7 @@ from __future__ import annotations
 import re
 from typing import Any, Optional
 
+from services.gap_analyzer import analyze_resume_jd_gap
 from services.scenarios import normalize_scenario, Scenario
 
 
@@ -107,6 +108,8 @@ def build_structured_context(input_data: dict[str, Any]) -> tuple[str, Structure
         [line for line in lines if re.search(r"experience|background|worked|led|built|managed|intern", line, re.I)][:8]
     )
 
+    gap_analysis = analyze_resume_jd_gap(sources["resume"], sources["jobDescription"])
+
     context_json: StructuredContext = {
         "scenario": scenario,
         "role": role.strip() if role else None,
@@ -117,6 +120,7 @@ def build_structured_context(input_data: dict[str, Any]) -> tuple[str, Structure
         "projects": projects or None,
         "focusAreas": focus_areas or None,
         "candidateBackground": candidate_background or None,
+        "gapAnalysis": gap_analysis,
         "rawSummary": " | ".join(lines[:10]) if lines else None,
         "sources": {k: v for k, v in sources.items() if v},
     }
@@ -148,6 +152,18 @@ def format_context_for_prompt(ctx: Optional[StructuredContext]) -> str:
         parts.append(f"Focus areas: {', '.join(ctx['focusAreas'])}")
     if ctx.get("candidateBackground"):
         parts.append(f"Candidate background: {'; '.join(ctx['candidateBackground'][:4])}")
+    gap = ctx.get("gapAnalysis")
+    if isinstance(gap, dict) and gap.get("jdSkills"):
+        ratio = gap.get("matchRatio")
+        pct = f"{round(float(ratio) * 100)}%" if ratio is not None else "n/a"
+        matched = ", ".join(gap.get("matchedSkills") or []) or "none detected"
+        parts.append(f"Resume-JD skill overlap: {pct} (matched: {matched})")
+        missing = gap.get("missingSkills") or []
+        if missing:
+            parts.append(
+                "JD skill gaps to probe fairly (do not reveal you read this gap list): "
+                + ", ".join(missing[:5])
+            )
     if ctx.get("rawSummary"):
         parts.append(f"Notes: {ctx['rawSummary']}")
 
