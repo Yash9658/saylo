@@ -27,6 +27,7 @@ from services import completion
 from services.auth import verify_access_token
 from services.origins import allowed_origins
 from services.limits import SESSION_SECONDS, MAX_WS_BYTES, MAX_TRANSCRIPT_CHARS
+from services.memory import fetch_prior_weaknesses
 from services.storage import AudioStorage
 from datetime import datetime
 from utils.audio import audio_buffer_store
@@ -219,6 +220,11 @@ async def websocket_endpoint(ws: WebSocket) -> None:
         async with AsyncSessionLocal() as db:
             result = await db.execute(select(Session).where(Session.id == session_id, Session.userId == principal.id))
             session = result.scalar_one_or_none()
+            prior_weaknesses = (
+                await fetch_prior_weaknesses(db, principal.id, session_id)
+                if session and session.status == "LIVE"
+                else []
+            )
 
         if not session or session.status != "LIVE":
             return None
@@ -300,6 +306,7 @@ async def websocket_endpoint(ws: WebSocket) -> None:
             persona_id=persona_id,
             pressure_level=pressure_level,
             on_input_timing=on_input_timing,
+            prior_weaknesses=prior_weaknesses or None,
         )
         return live_session
 

@@ -84,6 +84,7 @@ def _setup_message(
     context: Optional[StructuredContext],
     persona_id: Optional[str],
     pressure_level: Optional[int],
+    prior_weaknesses: Optional[list[str]] = None,
 ) -> dict:
     m = _live_model()
     model_name = m if m.startswith("models/") else f"models/{m}"
@@ -94,7 +95,11 @@ def _setup_message(
             "inputAudioTranscription": {},
             "outputAudioTranscription": {},
             "systemInstruction": {
-                "parts": [{"text": build_system_instruction(scenario, context, persona_id, pressure_level)}]
+                "parts": [{
+                    "text": build_system_instruction(
+                        scenario, context, persona_id, pressure_level, prior_weaknesses=prior_weaknesses
+                    )
+                }]
             },
         }
     }
@@ -156,11 +161,13 @@ class GeminiLiveSession:
         persona_id: Optional[str] = None,
         pressure_level: Optional[int] = None,
         on_input_timing: Optional[Callable[[dict], None]] = None,
+        prior_weaknesses: Optional[list[str]] = None,
     ) -> None:
         self._scenario = scenario
         self._context = context
         self._persona_id = persona_id
         self._pressure_level = pressure_level
+        self._prior_weaknesses = prior_weaknesses
 
         self._on_text = on_text
         self._on_input_text = on_input_text
@@ -193,7 +200,11 @@ class GeminiLiveSession:
 
         try:
             await self._ws.send(json.dumps(_setup_message(
-                self._scenario, self._context, self._persona_id, self._pressure_level
+                self._scenario,
+                self._context,
+                self._persona_id,
+                self._pressure_level,
+                prior_weaknesses=self._prior_weaknesses,
             )))
             self._task = asyncio.create_task(self._receive_loop())
             await asyncio.wait_for(self._setup_ready.wait(), timeout=15)
@@ -369,6 +380,7 @@ async def create_gemini_live_session(
     persona_id: Optional[str] = None,
     pressure_level: Optional[int] = None,
     on_input_timing: Optional[Callable[[dict], None]] = None,
+    prior_weaknesses: Optional[list[str]] = None,
 ) -> GeminiLiveSession:
     """Factory: creates and starts a GeminiLiveSession."""
     session = GeminiLiveSession(
@@ -382,6 +394,7 @@ async def create_gemini_live_session(
         persona_id=persona_id,
         pressure_level=pressure_level,
         on_input_timing=on_input_timing,
+        prior_weaknesses=prior_weaknesses,
     )
     await session.start()
     return session
