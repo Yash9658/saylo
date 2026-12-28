@@ -4,6 +4,11 @@ import { useEffect, useState } from "react";
 import { getSession, endSession } from "../../lib/api";
 import Link from "next/link";
 import {
+  GapAnalysisCard,
+  HighlightedTranscript,
+  ScorecardExportButtons,
+} from "@/components/ScorecardActions";
+import {
   CheckCircle2,
   AlertTriangle,
   Briefcase,
@@ -22,35 +27,6 @@ const SCENARIO_LABELS: Record<string, string> = {
   PITCH: "Pitch",
   MEETING: "Meeting"
 };
-
-const SPEECH_HIGHLIGHT_RE = /(\b(?:um+|uh+|like|you know|basically|actually|sort of|kind of|i guess|maybe|thing|stuff|whatever|probably)\b)/gi;
-const SPEECH_HIGHLIGHT_EXACT_RE = /^(?:um+|uh+|like|you know|basically|actually|sort of|kind of|i guess|maybe|thing|stuff|whatever|probably)$/i;
-
-function HighlightedTranscript({ text }: { text: string }) {
-  const parts = (text || "").split(SPEECH_HIGHLIGHT_RE);
-  return (
-    <>
-      {parts.map((part, idx) =>
-        SPEECH_HIGHLIGHT_EXACT_RE.test(part) ? (
-          <mark
-            key={idx}
-            style={{
-              background: "rgba(217, 119, 6, 0.22)",
-              color: "var(--ink)",
-              padding: "0.05rem 0.3rem",
-              borderRadius: "4px",
-              fontWeight: 600,
-            }}
-          >
-            {part}
-          </mark>
-        ) : (
-          <span key={idx}>{part}</span>
-        )
-      )}
-    </>
-  );
-}
 
 const DONE_STATUSES = new Set(["READY", "FAILED"]);
 
@@ -205,6 +181,11 @@ export default function InsightsPage() {
           <p style={{ color: "var(--text-2)", marginTop: "0.25rem", fontSize: "0.875rem" }}>
             {new Date(data.createdAt).toLocaleString("en-US", { dateStyle: "long", timeStyle: "short" })}
           </p>
+          {analysis && (
+            <div style={{ marginTop: "0.85rem" }}>
+              <ScorecardExportButtons session={data} />
+            </div>
+          )}
         </div>
         {analysis?.confidence != null && (
           <RadialScore value={analysis.confidence} label="Overall Confidence" size={110} />
@@ -290,6 +271,7 @@ export default function InsightsPage() {
           )}
 
           {/* Strengths & Weaknesses */}
+          <GapAnalysisCard gap={data.gapAnalysis} />
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 300px), 1fr))", gap: "1.25rem" }}>
             <div className="card" style={{ borderLeft: "4px solid var(--emerald)" }}>
               <div style={{ display: "flex", alignItems: "center", gap: "0.45rem", marginBottom: "0.75rem" }}>
