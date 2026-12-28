@@ -21,6 +21,7 @@ if str(ANALYSIS_DIR) not in sys.path:
     sys.path.insert(0, str(ANALYSIS_DIR))
 
 from modules.confidence import compute_confidence, list_degraded_modules
+from modules.rewrite import has_ungrounded_numbers
 from modules.insights import (
     _rule_based_fallback,
     critique_insights,
@@ -177,12 +178,20 @@ def run_offline_eval(items: List[Dict[str, Any]]) -> Dict[str, Any]:
         if not res["passed"]:
             caught += 1
 
+    # Rewrite fabrication guard checks (must reject invented metrics, allow faithful edits)
+    rewrite_checks = [
+        ("I fixed caching in the API.", "I cut latency by 47% for 12000 users.", True),
+        ("Reduced load time by 35% with CDN.", "By adding a CDN, I reduced load time by 35%.", False),
+    ]
+    rewrite_guard_ok = sum(1 for orig, rew, expect in rewrite_checks if has_ungrounded_numbers(orig, rew) is expect)
+
     summary = {
         "mode": "offline_deterministic",
         "sessions_evaluated": len(items),
         "pair_ordering_accuracy": round(pair_ok / pair_total, 4) if pair_total else 1.0,
         "critic_pass_rate_grounded_fallback": round(critic_pass / len(items), 4) if items else 0.0,
         "critic_flaw_catch_rate": round(caught / len(flawed_cases), 4),
+        "rewrite_fabrication_guard_rate": round(rewrite_guard_ok / len(rewrite_checks), 4),
         "memory_continuity_rate": round(memory_passed / memory_checked, 4) if memory_checked else 1.0,
         "no_fake_vision_weight_rate": round(unbiased_passed / unbiased_checks, 4) if unbiased_checks else 1.0,
         "p50_latency_ms": round(percentile(latencies_ms, 50), 3),
@@ -200,6 +209,7 @@ def format_markdown(summary: Dict[str, Any]) -> str:
         f"| Strong > Weak pair ordering accuracy | `{summary['pair_ordering_accuracy']:.2%}` |",
         f"| Critic pass rate (score-grounded fallback) | `{summary['critic_pass_rate_grounded_fallback']:.2%}` |",
         f"| Critic flaw catch rate (fluff / WPM / grounding / memory) | `{summary['critic_flaw_catch_rate']:.2%}` |",
+        f"| Rewrite fabrication guard accuracy | `{summary['rewrite_fabrication_guard_rate']:.2%}` |",
         f"| Cross-session memory continuity | `{summary['memory_continuity_rate']:.2%}` |",
         f"| Unbiased scoring (no fake 0.70 vision weight) | `{summary['no_fake_vision_weight_rate']:.2%}` |",
         f"| p50 latency (ms) | `{summary['p50_latency_ms']:.3f}` |",
@@ -226,7 +236,12 @@ def main() -> int:
 
     # Enforce quality gates in CI
     s = report["summary"]
-    if s["pair_ordering_accuracy"] < 1.0 or s["critic_flaw_catch_rate"] < 1.0 or s["no_fake_vision_weight_rate"] < 1.0:
+    if (
+        s["pair_ordering_accuracy"] < 1.0
+        or s["critic_flaw_catch_rate"] < 1.0
+        or s["rewrite_fabrication_guard_rate"] < 1.0
+        or s["no_fake_vision_weight_rate"] < 1.0
+    ):
         return 1
     return 0
 
