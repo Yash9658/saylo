@@ -330,9 +330,9 @@ async def add_segment(
 @router.post("/{session_id}/end")
 async def end_session(
     session_id: str,
-    body: EndSessionRequest | None = None,
     db: AsyncSession = Depends(get_db),
     user: Principal = Depends(current_user),
+    body: EndSessionRequest | None = None,
 ):
     async with completion.end_lock(session_id):
         return await _end_session(session_id, db, user, body)

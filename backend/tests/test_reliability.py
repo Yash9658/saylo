@@ -283,7 +283,7 @@ class BodyLimitTests(unittest.IsolatedAsyncioTestCase):
         import httpx
         from services.storage import AudioStorage
         client = httpx.AsyncClient(transport=httpx.MockTransport(lambda request: httpx.Response(400)))
-        with patch.dict("os.environ", {"SUPABASE_SECRET_KEY": "fixture"}), \
+        with patch.dict("os.environ", {"SUPABASE_URL": "https://example.supabase.co", "SUPABASE_SECRET_KEY": "fixture"}), \
              patch("services.storage.httpx.AsyncClient", return_value=client):
             self.assertFalse(await AudioStorage().exists("fixture/audio.pcm", 2))
 
