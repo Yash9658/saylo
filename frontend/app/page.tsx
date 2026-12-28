@@ -49,6 +49,10 @@ export default function HomePage() {
               <span>Start Live Session</span>
               <ArrowRight size={16} />
             </Link>
+            <Link href="/demo" className="btn btn-ghost" style={{ padding: "0.75rem 1.5rem", fontSize: "0.9375rem" }}>
+              <Sparkles size={16} />
+              <span>Explore Sample Report</span>
+            </Link>
             <Link href="/dashboard" className="btn btn-ghost" style={{ padding: "0.75rem 1.5rem", fontSize: "0.9375rem" }}>
               <LayoutDashboard size={16} />
               <span>Open Dashboard</span>

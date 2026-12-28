@@ -34,7 +34,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 export function AuthBoundary({ children }: { children: React.ReactNode }) {
   const { session, loading } = useContext(AuthContext);
   const pathname = usePathname();
-  if (pathname === "/") return <>{children}</>;
+  if (pathname === "/" || pathname === "/demo") return <>{children}</>;
   if (loading) return <div className="state-message" role="status">Restoring your session…</div>;
   if (!session) return <LoginForm />;
   // Changing users unmounts media, requests, and previously rendered private data.
