@@ -389,10 +389,25 @@ Runs with zero API keys against 8 golden sessions (`eval/golden_sessions.json`) 
 | Strong > Weak pair ordering accuracy | `100.00%` |
 | Critic pass rate (score-grounded fallback) | `100.00%` |
 | Critic flaw catch rate (fluff / WPM / grounding / memory) | `100.00%` |
+| Rewrite fabrication guard accuracy | `100.00%` |
 | Cross-session memory continuity | `100.00%` |
 | Unbiased scoring (no fake `0.70` vision weight) | `100.00%` |
 
-*(Offline checks validate scoring, critic gates, and memory logic; live Gemini quality and audio/vision end-to-end latency require running with active API keys.)*
+*(Offline checks validate scoring, critic gates, rewrite fabrication guard, and memory logic; live Gemini quality and end-to-end latency depend on active API keys and cloud tier.)*
+
+### Production Deployment & Measured Memory Footprint (512 MB Free Tier)
+
+- **Frontend (Vercel):** [https://saylo-ruddy.vercel.app/](https://saylo-ruddy.vercel.app/) (instant zero-login preview at [`/demo`](https://saylo-ruddy.vercel.app/demo))
+- **Gateway + Embedded Worker (Render, `EMBED_WORKER=true`):** `https://saylo-api.onrender.com` *(sleeps after 15 min idle; ~30–50s wake-up)*
+- **Analysis Microservice (Render, `INSTALL_ML=false`):** `https://saylo-analysis-ef9g.onrender.com` *(protected by `ANALYSIS_SERVICE_TOKEN`)*
+- **Database, Auth & Private Audio Storage:** Supabase PostgreSQL (`verify-full` TLS via CA cert), `ES256` JWKS auth, private `saylo-audio` bucket
+
+Measured on Render's **512 MB RAM** Docker container during startup warmup:
+
+| Build Profile | Installed Stack | Peak Warmup RSS | Result on 512 MB Free Tier |
+| --- | --- | ---: | :--- |
+| `INSTALL_ML=true` | CPU PyTorch + `all-MiniLM-L6-v2` + `cross-encoder` + `distilroberta` | `518 MB` | Restart-looped (exceeded 512 MB cap) |
+| `INSTALL_ML=false` | `requirements-lite.txt` (LangGraph + Gemini + `numpy`, deterministic fallbacks) | **`98 MB`** (**`-81.1%`**) | Stable (`414 MB` headroom, `< 1s` boot) |
 
 ---
 
