@@ -1,6 +1,8 @@
 # saylo · AI Communication Coach
 
 > **Real-time multimodal speech coaching, adaptive AI practice sessions, and deep LangGraph performance analytics.**
+>
+> **Live Demo (Vercel):** [https://saylo-ruddy.vercel.app/](https://saylo-ruddy.vercel.app/) · **Instant Preview (no sign-in):** [https://saylo-ruddy.vercel.app/demo](https://saylo-ruddy.vercel.app/demo)
 
 ---
 
@@ -372,6 +374,7 @@ Key reliability and agentic upgrades added over the initial DAG:
 - **Turn-by-turn STAR scorecard & grounded Before/After rewrites (`rewrite_node`):** Scores each answered turn with `S / T / A / R` coverage pills and exact filler/hedge counts (`nlp.turn_scores`), highlights fillers inline safely via React JSX on `/insights`, and generates concise side-by-side rewrites for the weakest 2 answers guarded by `has_ungrounded_numbers()` so invented metrics are automatically rejected.
 - **Deterministic Resume ↔ JD Gap Analyzer (`backend/services/gap_analyzer.py`):** Matches canonical engineering/product skills (plus explicit JD requirement lines) with boundary-safe normalization, computes `matchRatio`, surfaces `matchedSkills` / `missingSkills` / targeted follow-up probes in `contextJson["gapAnalysis"]` and `GET /sessions/{id}`, and injects gap hints into both text and live WebSocket interviewer prompts.
 - **Exportable Markdown Scorecard (`frontend/lib/scorecard.ts`) & public `/demo` report:** Adds one-click `Download Scorecard (.md)` and `Copy Markdown` actions on `/insights`, plus a clearly labeled synthetic **`/demo`** sample report (accessible without Supabase sign-in via an `Explore Sample Report` CTA on the home hero) so reviewers can immediately inspect STAR scoring, critic verification, gap analysis, filler highlights, and fact-guarded rewrites.
+- **Dual-profile cloud deployment (`INSTALL_ML` + `EMBED_WORKER`):** `services/analysis-service/Dockerfile` installs CPU-only PyTorch wheels when `INSTALL_ML=true` (default, full local ML stack) and switches to zero-PyTorch `requirements-lite.txt` when `INSTALL_ML=false` (512 MB free-tier safe, keeping LangGraph, Gemini insights/critic/rewrites, and deterministic fallbacks with transparent `degraded_modules` reporting). `backend/main.py` also supports optional `EMBED_WORKER=true` (default `false`) to supervise the durable job worker alongside FastAPI inside a single free-tier container. Both Dockerfiles honor dynamic `$PORT`.
 - **Docker Compose & provider fixes:** Forwards `GEMINI_API_KEY`, `GOOGLE_API_KEY`, `GEMINI_INSIGHT_MODEL`, `MAX_INSIGHT_RETRIES`, and `ANALYSIS_SERVICE_TOKEN` to the `analysis` container; `insights.py` accepts both `GEMINI_API_KEY` and `GOOGLE_API_KEY` with fallback across `gemini-2.5-flash`, `gemini-3.8-flash`, `gemini-3.5-flash-lite`, and `gemini-2.5-pro`.
 - **GitHub Actions CI (`.github/workflows/ci.yml`):** Runs Python 3.12 syntax checks, `analysis-service` and `backend` unit tests, offline evaluation quality gates, and Node 20 frontend tests.
 

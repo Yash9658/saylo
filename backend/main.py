@@ -97,6 +97,31 @@ async def on_startup():
             await asyncio.sleep(60)
             audio_buffer_store.cleanup()
     app.state.audio_cleanup = asyncio.create_task(cleanup_audio())
+    app.state.embedded_worker = None
+    if os.environ.get("EMBED_WORKER", "false").strip().lower() in {"1", "true", "yes"}:
+        from db import AsyncSessionLocal
+        from services.jobs import claim_job
+        from worker import maintenance, process
+
+        async def embedded_worker_loop():
+            while True:
+                try:
+                    await maintenance()
+                    async with AsyncSessionLocal() as db:
+                        job = await claim_job(db)
+                    if job:
+                        logger.info("[worker] claimed job", {"jobId": job.id, "attempt": job.attempts})
+                        await process(job)
+                    else:
+                        await asyncio.sleep(5)
+                except asyncio.CancelledError:
+                    raise
+                except Exception as exc:
+                    logger.warn("[worker] retrying after service failure", {"errorType": type(exc).__name__})
+                    await asyncio.sleep(5)
+
+        app.state.embedded_worker = asyncio.create_task(embedded_worker_loop())
+        logger.info("[api] Embedded analysis worker enabled (EMBED_WORKER=true)")
     port = os.environ.get("PORT", "5000")
     logger.info(f"[api] saylo Python backend starting on :{port}")
     logger.info("[api] Allowed CORS origins", _allowed_origins)
@@ -104,7 +129,9 @@ async def on_startup():
 
 @app.on_event("shutdown")
 async def on_shutdown():
-    task = getattr(app.state, "audio_cleanup", None)
-    if task:
-        task.cancel()
-        with suppress(asyncio.CancelledError): await task
+    for task_attr in ("embedded_worker", "audio_cleanup"):
+        task = getattr(app.state, task_attr, None)
+        if task:
+            task.cancel()
+            with suppress(asyncio.CancelledError):
+                await task

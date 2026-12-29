@@ -1,0 +1,19 @@
+# Lean zero-PyTorch runtime for memory-constrained free-tier deployments (512 MB RAM).
+# Keeps LangGraph, Gemini insights/critic/rewrites, speech/STAR/turn scoring, and
+# deterministic fallbacks while omitting torch, transformers, librosa, and scipy.
+fastapi==0.115.12
+uvicorn[standard]==0.34.2
+pydantic==2.11.4
+python-dotenv==1.1.0
+requests==2.32.3
+
+# LangGraph / LangChain
+langgraph>=0.2.0
+langchain>=0.3.0
+langchain-google-genai>=2.0.0
+
+# Core array math (imported at module top-level by alignment.py & nlp.py)
+numpy>=2.0.0
+
+# Google Gemini (insight agent & fact-guarded rewrites)
+google-genai==1.51.0
